@@ -1,0 +1,104 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: churn_intelligence_postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-churn_intelligence}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./sql/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - churn_network
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: churn_intelligence_backend
+    ports:
+      - "8000:8000"
+    environment:
+      - ENVIRONMENT=production
+      - LOG_LEVEL=INFO
+      - POSTGRES_USER=${POSTGRES_USER:-postgres}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-postgres}
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_DB=${POSTGRES_DB:-churn_intelligence}
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-churn_intelligence}
+      - MLFLOW_TRACKING_URI=http://mlflow:5000
+      - ARTIFACTS_DIR=/app/ml/models/artifacts
+      - CLEAN_DATA_PATH=/app/data/processed/telco_churn_clean.csv
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./ml:/app/ml
+      - ./data:/app/data
+    networks:
+      - churn_network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: churn_intelligence_frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    networks:
+      - churn_network
+
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.10.2
+    container_name: churn_intelligence_mlflow
+    ports:
+      - "5000:5000"
+    command: mlflow server --backend-store-uri sqlite:///mlflow.db --default-artifact-root /mlruns --host 0.0.0.0 --port 5000
+    volumes:
+      - mlflow_data:/mlruns
+    networks:
+      - churn_network
+
+  airflow:
+    image: apache/airflow:2.8.1-python3.11
+    container_name: churn_intelligence_airflow
+    environment:
+      - AIRFLOW__CORE__EXECUTOR=SequentialExecutor
+      - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=sqlite:////opt/airflow/airflow.db
+      - AIRFLOW__CORE__LOAD_EXAMPLES=False
+      - PYTHONPATH=/opt/airflow/repo:/opt/airflow/repo/backend
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./airflow/logs:/opt/airflow/logs
+      - .:/opt/airflow/repo
+      - airflow_data:/opt/airflow
+    command: bash -c "airflow db init && airflow users create --username admin --firstname Admin --lastname User --role Admin --email admin@example.com --password admin && airflow webserver & airflow scheduler"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - churn_network
+
+volumes:
+  postgres_data:
+  mlflow_data:
+  airflow_data:
+
+networks:
+  churn_network:
+    driver: bridge
