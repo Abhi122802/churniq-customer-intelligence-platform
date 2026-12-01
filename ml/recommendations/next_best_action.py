@@ -1,7 +1,7 @@
 """Next Best Action (NBA) Engine combining Churn, CLV, SHAP drivers, Contract, Segment, and Campaign Cost."""
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
 
@@ -173,6 +173,42 @@ class NextBestActionEngine:
             "expected_roi_pct": round(float(roi_pct), 1),
         }
 
+    def _select_action_policy(
+        self,
+        risk_tier: str,
+        clv_tier: str,
+        shap_theme: str,
+        contract_type: str,
+    ) -> tuple[str, str, str]:
+        if risk_tier == "Low":
+            if clv_tier == "High CLV":
+                return "loyalty_engagement_campaign", "Low churn risk + high CLV", "P3 - Retention & Upsell"
+            return "lifecycle_nurture", f"Low churn risk + {clv_tier}", "P4 - Nurture"
+
+        if clv_tier == "Low CLV":
+            return "low_cost_automated_engagement", f"{risk_tier} churn risk + low CLV", "P3 - Cost-Capped"
+        if risk_tier == "High" and clv_tier == "High CLV" and shap_theme not in ("service_issues", "price_sensitivity"):
+            return "priority_personal_outreach", "High churn risk + high CLV", "P1 - Critical"
+        if shap_theme == "service_issues":
+            return (
+                "technical_support_intervention",
+                f"{risk_tier} churn risk + service issues",
+                "P1 - Critical" if risk_tier == "High" else "P2 - High",
+            )
+        if shap_theme == "price_sensitivity":
+            return (
+                "targeted_discount_simulation",
+                f"{risk_tier} churn risk + price sensitivity",
+                "P1 - Critical" if risk_tier == "High" else "P2 - High",
+            )
+        if risk_tier == "High" and clv_tier == "High CLV":
+            return "priority_personal_outreach", "High churn risk + high CLV", "P1 - Critical"
+        if contract_type == "Month-to-month":
+            return "contract_upgrade_offer", f"{risk_tier} churn risk + month-to-month", "P2 - High"
+        if clv_tier == "High CLV":
+            return "priority_personal_outreach", f"{risk_tier} churn risk + high CLV", "P2 - High"
+        return "low_cost_automated_engagement", f"{risk_tier} churn risk + {clv_tier}", "P3 - Standard"
+
     def recommend(
         self,
         customer_id: str,
@@ -212,50 +248,12 @@ class NextBestActionEngine:
             for code, pb in PLAYBOOKS.items()
         }
 
-        # Policy + Cost-ROI Decision Logic covering all core business situations
-        if risk_tier == "Low":
-            if clv_tier == "High CLV":
-                chosen_code = "loyalty_engagement_campaign"
-                situation = "Low churn risk + high CLV"
-                priority = "P3 - Retention & Upsell"
-            else:
-                chosen_code = "lifecycle_nurture"
-                situation = f"Low churn risk + {clv_tier}"
-                priority = "P4 - Nurture"
-        else:
-            # Medium or High churn risk
-            if clv_tier == "Low CLV":
-                chosen_code = "low_cost_automated_engagement"
-                situation = f"{risk_tier} churn risk + low CLV"
-                priority = "P3 - Cost-Capped"
-            elif risk_tier == "High" and clv_tier == "High CLV" and shap_theme not in ("service_issues", "price_sensitivity"):
-                chosen_code = "priority_personal_outreach"
-                situation = "High churn risk + high CLV"
-                priority = "P1 - Critical"
-            elif shap_theme == "service_issues":
-                chosen_code = "technical_support_intervention"
-                situation = f"{risk_tier} churn risk + service issues"
-                priority = "P1 - Critical" if risk_tier == "High" else "P2 - High"
-            elif shap_theme == "price_sensitivity":
-                chosen_code = "targeted_discount_simulation"
-                situation = f"{risk_tier} churn risk + price sensitivity"
-                priority = "P1 - Critical" if risk_tier == "High" else "P2 - High"
-            elif risk_tier == "High" and clv_tier == "High CLV":
-                chosen_code = "priority_personal_outreach"
-                situation = "High churn risk + high CLV"
-                priority = "P1 - Critical"
-            elif contract_type == "Month-to-month":
-                chosen_code = "contract_upgrade_offer"
-                situation = f"{risk_tier} churn risk + month-to-month"
-                priority = "P2 - High"
-            elif clv_tier == "High CLV":
-                chosen_code = "priority_personal_outreach"
-                situation = f"{risk_tier} churn risk + high CLV"
-                priority = "P2 - High"
-            else:
-                chosen_code = "low_cost_automated_engagement"
-                situation = f"{risk_tier} churn risk + {clv_tier}"
-                priority = "P3 - Standard"
+        chosen_code, situation, priority = self._select_action_policy(
+            risk_tier=risk_tier,
+            clv_tier=clv_tier,
+            shap_theme=shap_theme,
+            contract_type=contract_type,
+        )
 
         # Cost-ROI guardrail: if chosen action exceeds budget cap or loses money on low-margin users, step down
         chosen = scored[chosen_code]

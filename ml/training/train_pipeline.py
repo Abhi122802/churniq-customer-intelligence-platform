@@ -5,12 +5,10 @@ import json
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, Tuple
+from typing import Any, Dict
 
 import joblib
-import mlflow
 import mlflow.sklearn
-import numpy as np
 import pandas as pd
 from lightgbm import LGBMClassifier
 from sklearn.ensemble import RandomForestClassifier
@@ -21,6 +19,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.tree import DecisionTreeClassifier
 from xgboost import XGBClassifier
 
+import mlflow
 from ml.data.telco_loader import DEFAULT_PROCESSED_PATH, DEFAULT_RAW_PATH, load_and_clean_telco_data
 from ml.evaluation.metrics import (
     bootstrap_metric_ci,
@@ -38,9 +37,9 @@ from ml.features.telco_features import (
     engineer_telco_features,
 )
 from ml.monitoring.drift_detector import (
-    DataDriftDetector,
     MONITORED_TELCO_CATEGORICAL_FEATURES,
     MONITORED_TELCO_NUMERIC_FEATURES,
+    DataDriftDetector,
 )
 from ml.segmentation.customer_segments import TelcoCustomerSegmentation
 

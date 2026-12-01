@@ -15,7 +15,7 @@ import {
 } from 'recharts';
 import apiService from '../services/api';
 import { useAuth } from '../hooks/useAuth';
-import { CampaignItem } from '../types';
+import { CampaignEffectivenessData, CampaignItem } from '../types';
 import { formatCompactINR, formatINR } from '../utils/formatters';
 
 const STATUS_COLORS = ['#16A34A', '#2563EB', '#0D9488', '#D97706', '#DC2626', '#64748B'];
@@ -24,7 +24,7 @@ export const RetentionCampaigns: React.FC = () => {
   const { user, setLoginModalOpen } = useAuth();
   const [tab, setTab] = useState<'operations' | 'effectiveness'>('operations');
   const [campaigns, setCampaigns] = useState<CampaignItem[]>([]);
-  const [effData, setEffData] = useState<any>(null);
+  const [effData, setEffData] = useState<CampaignEffectivenessData | null>(null);
   const [loading, setLoading] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);
   const [outcomeTarget, setOutcomeTarget] = useState<{ campaignId: string; customerId: string } | null>(null);
@@ -106,7 +106,7 @@ export const RetentionCampaigns: React.FC = () => {
   const totalSaved = campaigns.reduce((acc, c) => acc + c.estimated_revenue_saved_inr, 0);
   const totalCost = campaigns.reduce((acc, c) => acc + c.intervention_cost_inr, 0);
   const totalRetained = campaigns.reduce((acc, c) => acc + c.retained_count, 0);
-  const effKpis = effData?.kpis || {};
+  const effKpis = effData?.kpis;
 
   return (
     <div className="space-y-6">
@@ -307,29 +307,29 @@ export const RetentionCampaigns: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-5 gap-4">
             <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
               <div className="text-xs text-slate-500">Portfolio Win Rate</div>
-              <div className="text-2xl font-bold text-emerald-700 mt-1">{effKpis.win_rate_pct ?? 0}%</div>
+              <div className="text-2xl font-bold text-emerald-700 mt-1">{effKpis?.win_rate_pct ?? 0}%</div>
               <div className="text-[11px] text-slate-500">
-                {effKpis.retained_customers ?? 0} of {effKpis.total_outcomes ?? 0} evaluated
+                {effKpis?.retained_customers ?? 0} of {effKpis?.total_outcomes ?? 0} evaluated
               </div>
             </div>
             <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
               <div className="text-xs text-slate-500">Overall Campaign ROI</div>
-              <div className="text-2xl font-bold text-blue-700 mt-1">{effKpis.overall_roi_pct ?? 0}%</div>
+              <div className="text-2xl font-bold text-blue-700 mt-1">{effKpis?.overall_roi_pct ?? 0}%</div>
               <div className="text-[11px] text-slate-500">Net gain over spend</div>
             </div>
             <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
               <div className="text-xs text-slate-500">Net Revenue Saved</div>
-              <div className="text-2xl font-bold text-teal-700 mt-1">{formatCompactINR(effKpis.net_gain_inr)}</div>
-              <div className="text-[11px] text-slate-500">Gross: {formatCompactINR(effKpis.total_revenue_saved_inr)}</div>
+              <div className="text-2xl font-bold text-teal-700 mt-1">{formatCompactINR(effKpis?.net_gain_inr)}</div>
+              <div className="text-[11px] text-slate-500">Gross: {formatCompactINR(effKpis?.total_revenue_saved_inr)}</div>
             </div>
             <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
               <div className="text-xs text-slate-500">Cost per Retained Save</div>
-              <div className="text-2xl font-bold text-slate-900 mt-1">{formatINR(effKpis.cost_per_retained_inr)}</div>
-              <div className="text-[11px] text-slate-500">Total spend: {formatINR(effKpis.total_cost_inr)}</div>
+              <div className="text-2xl font-bold text-slate-900 mt-1">{formatINR(effKpis?.cost_per_retained_inr)}</div>
+              <div className="text-[11px] text-slate-500">Total spend: {formatINR(effKpis?.total_cost_inr)}</div>
             </div>
             <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
               <div className="text-xs text-slate-500">Assigned Customers</div>
-              <div className="text-2xl font-bold text-slate-900 mt-1">{effKpis.total_assigned ?? 0}</div>
+              <div className="text-2xl font-bold text-slate-900 mt-1">{effKpis?.total_assigned ?? 0}</div>
               <div className="text-[11px] text-slate-500">Across {campaigns.length} campaigns</div>
             </div>
           </div>
@@ -365,7 +365,7 @@ export const RetentionCampaigns: React.FC = () => {
                       innerRadius={45}
                       outerRadius={80}
                     >
-                      {(effData?.by_response_status || []).map((_: any, i: number) => (
+                      {(effData?.by_response_status || []).map((_, i) => (
                         <Cell key={i} fill={STATUS_COLORS[i % STATUS_COLORS.length]} />
                       ))}
                     </Pie>
@@ -395,7 +395,7 @@ export const RetentionCampaigns: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {(effData?.by_campaign || []).map((c: any) => (
+                    {(effData?.by_campaign || []).map((c) => (
                       <tr key={c.campaign_id} className="hover:bg-slate-50">
                         <td className="py-2.5 px-3 font-bold text-slate-900">
                           {c.name}
@@ -420,7 +420,7 @@ export const RetentionCampaigns: React.FC = () => {
               <h2 className="text-sm font-bold text-slate-900 mb-1">Effectiveness by Risk Tier</h2>
               <p className="text-xs text-slate-500 mb-3">Win rate & net savings across target tiers</p>
               <div className="space-y-3">
-                {(effData?.by_risk_tier || []).map((rt: any) => (
+                {(effData?.by_risk_tier || []).map((rt) => (
                   <div key={rt.risk_tier} className="p-3.5 rounded-lg bg-slate-50 border border-slate-200/70 text-xs">
                     <div className="flex items-center justify-between font-bold text-slate-900">
                       <span>{rt.risk_tier} Risk Tier</span>

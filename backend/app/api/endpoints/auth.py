@@ -1,11 +1,10 @@
 """Authentication and user profile endpoints."""
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
-
 from app.core.database import get_db
 from app.core.security import create_access_token, get_current_user, verify_password
 from app.models.domain import User
 from app.schemas.domain_schemas import LoginRequest, TokenResponse, UserOut
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
 
 router = APIRouter()
 

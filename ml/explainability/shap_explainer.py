@@ -88,7 +88,9 @@ class TelcoShapExplainer:
         grouped = pd.DataFrame(index=df_sub.index)
         for orig_col in ALL_MODEL_FEATURES:
             matched_cols = [
-                c for c, mapped in zip(self.transformed_feature_names, self.original_feature_map) if mapped == orig_col
+                c
+                for c, mapped in zip(self.transformed_feature_names, self.original_feature_map, strict=False)
+                if mapped == orig_col
             ]
             if matched_cols:
                 grouped[orig_col] = df_sub[matched_cols].sum(axis=1)

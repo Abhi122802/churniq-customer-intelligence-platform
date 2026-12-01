@@ -14,6 +14,7 @@ import {
   YAxis,
 } from 'recharts';
 import apiService from '../services/api';
+import { ROISimulatorResult } from '../types';
 import { formatCompactINR, formatINR, formatNumber } from '../utils/formatters';
 
 export const ROISimulator: React.FC = () => {
@@ -26,7 +27,7 @@ export const ROISimulator: React.FC = () => {
     contract_type: 'All',
     segment_name: 'All',
   });
-  const [result, setResult] = useState<any>(null);
+  const [result, setResult] = useState<ROISimulatorResult | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -45,7 +46,7 @@ export const ROISimulator: React.FC = () => {
     };
   }, [params]);
 
-  const summary = result?.summary || {};
+  const summary = result?.summary;
 
   return (
     <div className="space-y-6">
@@ -169,8 +170,8 @@ export const ROISimulator: React.FC = () => {
           <div className="flex items-end">
             <div className="w-full p-2.5 rounded-lg bg-blue-50 border border-blue-200 text-[11px] text-blue-900">
               Profit-Maximizing Cutoff:{' '}
-              <strong>{((summary.optimal_threshold_by_net_savings ?? 0.5) * 100).toFixed(0)}%</strong> (
-              {formatCompactINR(summary.optimal_net_savings_inr)} net)
+              <strong>{((summary?.optimal_threshold_by_net_savings ?? 0.5) * 100).toFixed(0)}%</strong> (
+              {formatCompactINR(summary?.optimal_net_savings_inr)} net)
             </div>
           </div>
         </div>
@@ -183,9 +184,9 @@ export const ROISimulator: React.FC = () => {
             <span>Targeted Customers</span>
             <Users className="w-4 h-4 text-blue-600" />
           </div>
-          <div className="text-2xl font-bold text-slate-900 mt-1">{formatNumber(summary.targeted_customers)}</div>
+          <div className="text-2xl font-bold text-slate-900 mt-1">{formatNumber(summary?.targeted_customers)}</div>
           <div className="text-[11px] text-slate-500">
-            {summary.expected_retained ?? 0} expected saves
+            {summary?.expected_retained ?? 0} expected saves
           </div>
         </div>
 
@@ -194,7 +195,7 @@ export const ROISimulator: React.FC = () => {
             <span>Gross Revenue Saved</span>
             <IndianRupee className="w-4 h-4 text-teal-600" />
           </div>
-          <div className="text-2xl font-bold text-teal-700 mt-1">{formatCompactINR(summary.gross_revenue_saved_inr)}</div>
+          <div className="text-2xl font-bold text-teal-700 mt-1">{formatCompactINR(summary?.gross_revenue_saved_inr)}</div>
           <div className="text-[11px] text-slate-500">Over {params.horizon_months}m horizon</div>
         </div>
 
@@ -204,7 +205,7 @@ export const ROISimulator: React.FC = () => {
             <IndianRupee className="w-4 h-4 text-amber-600" />
           </div>
           <div className="text-2xl font-bold text-amber-700 mt-1">
-            {formatCompactINR(summary.total_intervention_cost_inr)}
+            {formatCompactINR(summary?.total_intervention_cost_inr)}
           </div>
           <div className="text-[11px] text-slate-500">
             Outreach + {params.discount_pct}% discount
@@ -216,11 +217,11 @@ export const ROISimulator: React.FC = () => {
             <span>Net Retention Savings</span>
             <TrendingUp className="w-4 h-4 text-emerald-600" />
           </div>
-          <div className={`text-2xl font-bold mt-1 ${(summary.net_savings_inr ?? 0) >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
-            {formatCompactINR(summary.net_savings_inr)}
+          <div className={`text-2xl font-bold mt-1 ${(summary?.net_savings_inr ?? 0) >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
+            {formatCompactINR(summary?.net_savings_inr)}
           </div>
           <div className="text-[11px] text-slate-500">
-            Break-even lift: {summary.breakeven_lift_pct ?? 0}%
+            Break-even lift: {summary?.breakeven_lift_pct ?? 0}%
           </div>
         </div>
 
@@ -229,8 +230,8 @@ export const ROISimulator: React.FC = () => {
             <span>Simulated ROI</span>
             <Sparkles className="w-4 h-4 text-blue-600" />
           </div>
-          <div className={`text-2xl font-bold mt-1 ${(summary.roi_pct ?? 0) >= 0 ? 'text-blue-700' : 'text-red-600'}`}>
-            {loading ? '...' : `${summary.roi_pct ?? 0}%`}
+          <div className={`text-2xl font-bold mt-1 ${(summary?.roi_pct ?? 0) >= 0 ? 'text-blue-700' : 'text-red-600'}`}>
+            {loading ? '...' : `${summary?.roi_pct ?? 0}%`}
           </div>
           <div className="text-[11px] text-slate-500">Net return on intervention ₹</div>
         </div>

@@ -111,7 +111,7 @@ def compute_classification_metrics(
                 "mean_predicted_prob": round(float(mp), 4),
                 "fraction_of_positives": round(float(fp_val), 4),
             }
-            for idx, (mp, fp_val) in enumerate(zip(mean_pred, frac_pos))
+            for idx, (mp, fp_val) in enumerate(zip(mean_pred, frac_pos, strict=False))
         ],
     }
 
@@ -170,7 +170,7 @@ def compute_calibration_comparison(
                 "mean_predicted_prob": round(float(mp), 4),
                 "fraction_of_positives": round(float(fp_v), 4),
             }
-            for mp, fp_v in zip(mean_pred, frac_pos)
+            for mp, fp_v in zip(mean_pred, frac_pos, strict=False)
         ]
 
     best_method = min(summaries, key=lambda x: x["brier_score"])["method"]

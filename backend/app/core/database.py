@@ -1,11 +1,10 @@
 from pathlib import Path
 from typing import Generator
 
-from sqlalchemy import create_engine, text
-from sqlalchemy.orm import Session, declarative_base, sessionmaker
-
 from app.core.config import settings
 from app.core.logging import logger
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import Session, declarative_base, sessionmaker
 
 
 def _create_db_engine(url: str):

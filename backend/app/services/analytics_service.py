@@ -27,9 +27,9 @@ from ml.evaluation.metrics import compute_classification_metrics, compute_thresh
 from ml.explainability.shap_explainer import FEATURE_LABELS
 from ml.inference.predictor import ChurnPredictorService
 from ml.monitoring.drift_detector import (
-    DataDriftDetector,
     MONITORED_TELCO_CATEGORICAL_FEATURES,
     MONITORED_TELCO_NUMERIC_FEATURES,
+    DataDriftDetector,
 )
 from ml.recommendations.next_best_action import NextBestActionEngine
 
@@ -172,7 +172,7 @@ def get_dashboard_overview(
     segment_groups: Dict[str, List[Any]] = {}
     risk_counts = {"Low": 0, "Medium": 0, "High": 0}
 
-    for c, s, cs, lp_r in rows:
+    for c, s, _cs, lp_r in rows:
         contract_groups.setdefault(s.contract_type, []).append((c, s, lp_r))
         payment_groups.setdefault(s.payment_method, []).append((c, s, lp_r))
         seg_name = c.segment_name or "Core Subscribers"
@@ -715,7 +715,7 @@ def get_segments_and_customer_analytics(db: Session) -> Dict[str, Any]:
     payment_map: Dict[str, List[Any]] = {}
     segment_clv_map: Dict[str, List[float]] = {}
 
-    for c, s, cs, lp_r in rows:
+    for c, s, _cs, lp_r in rows:
         contract_map.setdefault(s.contract_type, []).append((c, s, lp_r))
         payment_map.setdefault(s.payment_method, []).append((c, s, lp_r))
         prob = float(lp_r.churn_probability) if lp_r else 0.25
@@ -981,67 +981,7 @@ def simulate_retention_roi(
     }
 
 
-def get_clv_analysis(db: Session) -> Dict[str, Any]:
-    """Deep Customer Lifetime Value analysis: realized, churn-adjusted 12M/24M CLV, tiers & risk matrix."""
-    rows = _filtered_customer_rows(db)
-    if not rows:
-        return {}
-
-    records = []
-    for c, s, cs, lp_r in rows:
-        prob = float(lp_r.churn_probability) if lp_r else 0.25
-        risk_cat = lp_r.risk_category if lp_r else "Low"
-        monthly = float(s.monthly_charges)
-        total_hist = float(s.total_charges)
-        expected_12m = monthly * 12.0 * (1.0 - prob)
-        expected_24m = monthly * 24.0 * ((1.0 - prob) ** 1.5)
-        clv_12m_total = total_hist + expected_12m
-        clv_at_risk_12m = monthly * 12.0 * prob
-        records.append(
-            {
-                "customer_id": c.customer_id,
-                "tenure_months": c.tenure_months,
-                "tenure_band": c.tenure_band,
-                "contract_type": s.contract_type,
-                "segment_name": c.segment_name or "Core Subscribers",
-                "monthly_charges": monthly,
-                "total_charges": total_hist,
-                "actual_churn": bool(c.actual_churn),
-                "churn_probability": prob,
-                "risk_category": risk_cat,
-                "expected_12m_clv": expected_12m,
-                "expected_24m_clv": expected_24m,
-                "clv_12m_total": clv_12m_total,
-                "clv_at_risk_12m": clv_at_risk_12m,
-                "suggested_action": lp_r.suggested_action if lp_r else "Loyalty outreach",
-            }
-        )
-
-    df = pd.DataFrame(records)
-    # Assign CLV quartiles based on churn-adjusted 12M forward+historical CLV
-    q50 = float(df["clv_12m_total"].quantile(0.50))
-    q80 = float(df["clv_12m_total"].quantile(0.80))
-    q25 = float(df["clv_12m_total"].quantile(0.25))
-
-    def _clv_tier(val: float) -> str:
-        if val >= q80:
-            return "Platinum (Top 20%)"
-        if val >= q50:
-            return "Gold (50-80%)"
-        if val >= q25:
-            return "Silver (25-50%)"
-        return "Standard (<25%)"
-
-    def _value_bucket(val: float) -> str:
-        if val >= q80:
-            return "High Value"
-        if val >= q50:
-            return "Mid Value"
-        return "Standard Value"
-
-    df["clv_tier"] = df["clv_12m_total"].apply(_clv_tier)
-    df["value_bucket"] = df["clv_12m_total"].apply(_value_bucket)
-
+def _build_clv_tiers(df: pd.DataFrame) -> List[Dict[str, Any]]:
     tier_order = ["Platinum (Top 20%)", "Gold (50-80%)", "Silver (25-50%)", "Standard (<25%)"]
     clv_tiers = []
     for tier in tier_order:
@@ -1061,8 +1001,10 @@ def get_clv_analysis(db: Session) -> Dict[str, Any]:
                 "churn_rate": round(float(grp["actual_churn"].mean() * 100), 1),
             }
         )
+    return clv_tiers
 
-    # 3x3 CLV Value vs Churn Risk Matrix
+
+def _build_clv_risk_matrix(df: pd.DataFrame) -> List[Dict[str, Any]]:
     strategy_map = {
         ("High Value", "High"): "VIP Executive Call + Annual Lock-In",
         ("High Value", "Medium"): "Proactive Loyalty & Security Bundle",
@@ -1088,6 +1030,66 @@ def get_clv_analysis(db: Session) -> Dict[str, Any]:
                     "strategy": strategy_map[(vb, rc)],
                 }
             )
+    return matrix
+
+
+def _build_clv_dataframe(rows: List[Any]) -> pd.DataFrame:
+    records = []
+    for c, s, _cs, lp_r in rows:
+        prob = float(lp_r.churn_probability) if lp_r else 0.25
+        risk_cat = lp_r.risk_category if lp_r else "Low"
+        monthly = float(s.monthly_charges)
+        total_hist = float(s.total_charges)
+        expected_12m = monthly * 12.0 * (1.0 - prob)
+        expected_24m = monthly * 24.0 * ((1.0 - prob) ** 1.5)
+        records.append(
+            {
+                "customer_id": c.customer_id,
+                "tenure_months": c.tenure_months,
+                "tenure_band": c.tenure_band,
+                "contract_type": s.contract_type,
+                "segment_name": c.segment_name or "Core Subscribers",
+                "monthly_charges": monthly,
+                "total_charges": total_hist,
+                "actual_churn": bool(c.actual_churn),
+                "churn_probability": prob,
+                "risk_category": risk_cat,
+                "expected_12m_clv": expected_12m,
+                "expected_24m_clv": expected_24m,
+                "clv_12m_total": total_hist + expected_12m,
+                "clv_at_risk_12m": monthly * 12.0 * prob,
+                "suggested_action": lp_r.suggested_action if lp_r else "Loyalty outreach",
+            }
+        )
+
+    df = pd.DataFrame(records)
+    q50 = float(df["clv_12m_total"].quantile(0.50))
+    q80 = float(df["clv_12m_total"].quantile(0.80))
+    q25 = float(df["clv_12m_total"].quantile(0.25))
+
+    df["clv_tier"] = df["clv_12m_total"].apply(
+        lambda val: (
+            "Platinum (Top 20%)"
+            if val >= q80
+            else ("Gold (50-80%)" if val >= q50 else ("Silver (25-50%)" if val >= q25 else "Standard (<25%)"))
+        )
+    )
+    df["value_bucket"] = df["clv_12m_total"].apply(
+        lambda val: "High Value" if val >= q80 else ("Mid Value" if val >= q50 else "Standard Value")
+    )
+    return df
+
+
+def get_clv_analysis(db: Session) -> Dict[str, Any]:
+    """Deep Customer Lifetime Value analysis: realized, churn-adjusted 12M/24M CLV, tiers & risk matrix."""
+    rows = _filtered_customer_rows(db)
+    if not rows:
+        return {}
+
+    df = _build_clv_dataframe(rows)
+
+    clv_tiers = _build_clv_tiers(df)
+    matrix = _build_clv_risk_matrix(df)
 
     clv_by_contract = []
     for ct, grp in df.groupby("contract_type"):
@@ -1176,6 +1178,56 @@ def analyze_threshold_and_calibration(
     }
 
 
+def _build_slice_health(report: Dict[str, Any]) -> List[Dict[str, Any]]:
+    slice_health = []
+    for group_name, entries in (report.get("slice_analysis") or {}).items():
+        for e in entries:
+            roc = e.get("roc_auc")
+            gap = abs(e["predicted_avg_prob"] - e["actual_churn_rate"])
+            health = "Watch" if (roc is not None and roc < 0.72) or gap > 0.12 else "Healthy"
+            slice_health.append(
+                {
+                    "dimension": group_name,
+                    "slice": e["slice_value"],
+                    "samples": e["sample_count"],
+                    "actual_churn_pct": round(e["actual_churn_rate"] * 100, 1),
+                    "predicted_prob_pct": round(e["predicted_avg_prob"] * 100, 1),
+                    "calibration_gap_pct": round((e["predicted_avg_prob"] - e["actual_churn_rate"]) * 100, 1),
+                    "f1_score": e["f1_score"],
+                    "roc_auc": roc,
+                    "health": health,
+                }
+            )
+    return slice_health
+
+
+def _collect_drift_alerts(
+    num_drift: Dict[str, Any],
+    cat_drift: List[Dict[str, Any]],
+    pred_drift: Dict[str, Any],
+) -> List[Dict[str, Any]]:
+    alerts = [
+        {"type": "Numerical Feature", "target": fd["feature"], "psi": fd["psi"], "severity": fd["severity"]}
+        for fd in num_drift.get("feature_details", [])
+        if fd["drift_detected"]
+    ]
+    alerts.extend(
+        {"type": "Categorical Feature", "target": cd["feature"], "psi": cd["psi"], "severity": cd["severity"]}
+        for cd in cat_drift
+        if cd["drift_detected"]
+    )
+    if pred_drift.get("drift_detected"):
+        alerts.append(
+            {
+                "type": "Prediction Score",
+                "target": "churn_probability",
+                "psi": pred_drift["psi"],
+                "severity": pred_drift["status"],
+            }
+        )
+    return alerts
+
+
 def get_advanced_model_monitoring(db: Session, scenario: str = "current_db") -> Dict[str, Any]:
     """Run numerical, categorical, prediction-score drift, and slice health monitoring."""
     report = _load_model_report()
@@ -1209,7 +1261,9 @@ def get_advanced_model_monitoring(db: Session, scenario: str = "current_db") -> 
                 "MonthlyCharges": float(s.monthly_charges),
                 "TotalCharges": float(s.total_charges),
                 "service_count": float(cs.service_count),
-                "avg_monthly_spend": float((s.total_charges / c.tenure_months) if c.tenure_months > 0 else s.monthly_charges),
+                "avg_monthly_spend": float(
+                    (s.total_charges / c.tenure_months) if c.tenure_months > 0 else s.monthly_charges
+                ),
                 "Contract": s.contract_type,
                 "InternetService": cs.internet_service,
                 "PaymentMethod": s.payment_method,
@@ -1234,34 +1288,8 @@ def get_advanced_model_monitoring(db: Session, scenario: str = "current_db") -> 
         curr_df["predicted_prob"].values,
     )
 
-    # Flatten slice analysis into monitoring health table
-    slice_health = []
-    for group_name, entries in (report.get("slice_analysis") or {}).items():
-        for e in entries:
-            roc = e.get("roc_auc")
-            slice_health.append(
-                {
-                    "dimension": group_name,
-                    "slice": e["slice_value"],
-                    "samples": e["sample_count"],
-                    "actual_churn_pct": round(e["actual_churn_rate"] * 100, 1),
-                    "predicted_prob_pct": round(e["predicted_avg_prob"] * 100, 1),
-                    "calibration_gap_pct": round((e["predicted_avg_prob"] - e["actual_churn_rate"]) * 100, 1),
-                    "f1_score": e["f1_score"],
-                    "roc_auc": roc,
-                    "health": "Watch" if (roc is not None and roc < 0.72) or abs(e["predicted_avg_prob"] - e["actual_churn_rate"]) > 0.12 else "Healthy",
-                }
-            )
-
-    alerts = []
-    for fd in num_drift.get("feature_details", []):
-        if fd["drift_detected"]:
-            alerts.append({"type": "Numerical Feature", "target": fd["feature"], "psi": fd["psi"], "severity": fd["severity"]})
-    for cd in cat_drift:
-        if cd["drift_detected"]:
-            alerts.append({"type": "Categorical Feature", "target": cd["feature"], "psi": cd["psi"], "severity": cd["severity"]})
-    if pred_drift.get("drift_detected"):
-        alerts.append({"type": "Prediction Score", "target": "churn_probability", "psi": pred_drift["psi"], "severity": pred_drift["status"]})
+    slice_health = _build_slice_health(report)
+    alerts = _collect_drift_alerts(num_drift, cat_drift, pred_drift)
 
     return {
         "scenario": scenario,

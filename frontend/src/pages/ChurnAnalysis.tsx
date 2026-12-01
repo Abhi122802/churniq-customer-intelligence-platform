@@ -12,10 +12,11 @@ import {
   YAxis,
 } from 'recharts';
 import apiService from '../services/api';
+import { ChurnAnalyticsData } from '../types';
 import { formatINR } from '../utils/formatters';
 
 export const ChurnAnalysis: React.FC = () => {
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<ChurnAnalyticsData | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -135,7 +136,7 @@ export const ChurnAnalysis: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {(data?.by_internet_service || []).map((row: any) => (
+                {(data?.by_internet_service || []).map((row) => (
                   <tr key={row.category} className="hover:bg-slate-50">
                     <td className="py-2.5 px-3 font-semibold text-slate-800">{row.category}</td>
                     <td className="py-2.5 px-3 text-right">{row.customers}</td>

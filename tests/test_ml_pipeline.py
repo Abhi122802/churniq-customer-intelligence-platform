@@ -1,5 +1,5 @@
-import pandas as pd
 import numpy as np
+import pandas as pd
 
 from ml.data.telco_loader import clean_telco_dataframe, load_and_clean_telco_data
 from ml.evaluation.metrics import (
@@ -8,7 +8,11 @@ from ml.evaluation.metrics import (
     compute_classification_metrics,
     compute_threshold_sweep,
 )
-from ml.features.telco_features import ALL_MODEL_FEATURES, build_telco_preprocessor, engineer_telco_features
+from ml.features.telco_features import (
+    ALL_MODEL_FEATURES,
+    build_telco_preprocessor,
+    engineer_telco_features,
+)
 from ml.inference.predictor import ChurnPredictorService
 from ml.monitoring.drift_detector import DataDriftDetector
 

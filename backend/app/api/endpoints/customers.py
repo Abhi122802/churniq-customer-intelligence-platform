@@ -3,13 +3,12 @@ import csv
 import io
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import StreamingResponse
-from sqlalchemy.orm import Session
-
 from app.core.database import get_db
 from app.schemas.domain_schemas import Customer360Response, PaginatedCustomersResponse
 from app.services import analytics_service
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
+from sqlalchemy.orm import Session
 
 router = APIRouter()
 

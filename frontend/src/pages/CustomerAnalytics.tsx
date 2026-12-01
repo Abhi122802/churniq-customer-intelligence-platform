@@ -16,14 +16,15 @@ import {
   YAxis,
 } from 'recharts';
 import apiService from '../services/api';
+import { CLVAnalysisData, SegmentsAnalyticsData } from '../types';
 import { formatCompactINR, formatINR, formatNumber } from '../utils/formatters';
 
 const SEGMENT_COLORS = ['#2563EB', '#0D9488', '#D97706', '#DC2626', '#6366F1'];
 
 export const CustomerAnalytics: React.FC = () => {
   const [tab, setTab] = useState<'segmentation' | 'clv'>('segmentation');
-  const [data, setData] = useState<any>(null);
-  const [clvData, setClvData] = useState<any>(null);
+  const [data, setData] = useState<SegmentsAnalyticsData | null>(null);
+  const [clvData, setClvData] = useState<CLVAnalysisData | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -39,9 +40,9 @@ export const CustomerAnalytics: React.FC = () => {
     return <div className="text-sm text-slate-500 p-8">Loading customer segmentation & CLV analytics...</div>;
   }
 
-  const segMeta = data?.segmentation || {};
-  const segments = segMeta.segments || [];
-  const clvKpis = clvData?.kpis || {};
+  const segMeta = data?.segmentation;
+  const segments = segMeta?.segments || [];
+  const clvKpis = clvData?.kpis;
 
   return (
     <div className="space-y-6">
@@ -51,7 +52,7 @@ export const CustomerAnalytics: React.FC = () => {
             Customer Analytics & Lifetime Value
           </h1>
           <p className="text-sm text-slate-500">
-            K-Means behavioral clustering (k={segMeta.optimal_k}, Silhouette={segMeta.best_silhouette_score}), retention cohorts, and churn-adjusted CLV analysis (₹).
+            K-Means behavioral clustering (k={segMeta?.optimal_k}, Silhouette={segMeta?.best_silhouette_score}), retention cohorts, and churn-adjusted CLV analysis (₹).
           </p>
         </div>
 
@@ -79,7 +80,7 @@ export const CustomerAnalytics: React.FC = () => {
         <>
           {/* Segment Cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {segments.map((seg: any, idx: number) => (
+            {segments.map((seg, idx) => (
               <div key={seg.cluster_id} className="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-xs font-bold text-slate-800">{seg.segment_name}</span>
@@ -188,7 +189,7 @@ export const CustomerAnalytics: React.FC = () => {
                       innerRadius={45}
                       outerRadius={80}
                     >
-                      {(data?.contract_distribution || []).map((_: any, i: number) => (
+                      {(data?.contract_distribution || []).map((_, i) => (
                         <Cell key={i} fill={SEGMENT_COLORS[i % SEGMENT_COLORS.length]} />
                       ))}
                     </Pie>
@@ -203,7 +204,7 @@ export const CustomerAnalytics: React.FC = () => {
               <h2 className="text-sm font-bold text-slate-900 mb-1">Payment Behavior Analysis</h2>
               <p className="text-xs text-slate-500 mb-4">Auto-pay adoption, tenure, and churn propensity</p>
               <div className="space-y-3 mt-2">
-                {(data?.payment_behavior || []).map((pm: any) => (
+                {(data?.payment_behavior || []).map((pm) => (
                   <div key={pm.payment_method} className="p-3 rounded-lg bg-slate-50 border border-slate-200/70">
                     <div className="flex items-center justify-between text-xs font-semibold text-slate-800">
                       <span>{pm.payment_method}</span>
@@ -229,34 +230,34 @@ export const CustomerAnalytics: React.FC = () => {
             <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
               <div className="text-xs text-slate-500">Historical Realized Revenue</div>
               <div className="text-xl font-bold text-slate-900 mt-1">
-                {formatCompactINR(clvKpis.total_historical_revenue_inr)}
+                {formatCompactINR(clvKpis?.total_historical_revenue_inr)}
               </div>
             </div>
             <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
               <div className="text-xs text-slate-500">Expected 12M Forward CLV</div>
               <div className="text-xl font-bold text-blue-700 mt-1">
-                {formatCompactINR(clvKpis.total_expected_12m_forward_clv_inr)}
+                {formatCompactINR(clvKpis?.total_expected_12m_forward_clv_inr)}
               </div>
             </div>
             <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
               <div className="text-xs text-slate-500">Expected 24M Forward CLV</div>
               <div className="text-xl font-bold text-teal-700 mt-1">
-                {formatCompactINR(clvKpis.total_expected_24m_forward_clv_inr)}
+                {formatCompactINR(clvKpis?.total_expected_24m_forward_clv_inr)}
               </div>
             </div>
             <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
               <div className="text-xs text-slate-500">12M CLV at Risk (Churn-Weighted)</div>
               <div className="text-xl font-bold text-red-600 mt-1">
-                {formatCompactINR(clvKpis.total_12m_clv_at_risk_inr)}
+                {formatCompactINR(clvKpis?.total_12m_clv_at_risk_inr)}
               </div>
             </div>
             <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
               <div className="text-xs text-slate-500">High-Value & High-Risk VIPs</div>
               <div className="text-xl font-bold text-red-700 mt-1">
-                {formatNumber(clvKpis.high_value_high_risk_count)}
+                {formatNumber(clvKpis?.high_value_high_risk_count)}
               </div>
               <div className="text-[11px] text-slate-500">
-                Avg 12M CLV: {formatINR(clvKpis.avg_customer_12m_clv_inr)}
+                Avg 12M CLV: {formatINR(clvKpis?.avg_customer_12m_clv_inr)}
               </div>
             </div>
           </div>
@@ -279,7 +280,7 @@ export const CustomerAnalytics: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {(clvData?.clv_tiers || []).map((t: any) => (
+                    {(clvData?.clv_tiers || []).map((t) => (
                       <tr key={t.tier} className="hover:bg-slate-50">
                         <td className="py-2.5 px-3 font-bold text-slate-900">{t.tier}</td>
                         <td className="py-2.5 px-3 text-right">{formatNumber(t.customers)}</td>
@@ -321,7 +322,7 @@ export const CustomerAnalytics: React.FC = () => {
             <h2 className="text-sm font-bold text-slate-900 mb-1">CLV Value × Churn Risk Action Matrix</h2>
             <p className="text-xs text-slate-500 mb-4">Prioritize retention capacity toward high-CLV high-risk cohorts</p>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              {(clvData?.clv_risk_matrix || []).map((cell: any) => {
+              {(clvData?.clv_risk_matrix || []).map((cell) => {
                 const bg =
                   cell.risk_category === 'High'
                     ? 'bg-red-50/70 border-red-200'
@@ -365,7 +366,7 @@ export const CustomerAnalytics: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {(clvData?.top_high_value_at_risk || []).map((v: any) => (
+                  {(clvData?.top_high_value_at_risk || []).map((v) => (
                     <tr key={v.customer_id} className="hover:bg-slate-50">
                       <td className="py-2.5 px-3 font-bold text-blue-700">
                         <Link to={`/customers/${encodeURIComponent(v.customer_id)}`} className="hover:underline">

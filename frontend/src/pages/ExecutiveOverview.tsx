@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
   AlertOctagon,
@@ -45,7 +45,7 @@ export const ExecutiveOverview: React.FC = () => {
   const [paymentMethod, setPaymentMethod] = useState('All');
   const [tenureMax, setTenureMax] = useState<number>(72);
 
-  const loadOverview = async () => {
+  const loadOverview = useCallback(async () => {
     setLoading(true);
     try {
       const res = await apiService.getDashboardOverview({
@@ -59,11 +59,11 @@ export const ExecutiveOverview: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [dateRange, contractType, internetService, paymentMethod, tenureMax]);
 
   useEffect(() => {
     loadOverview();
-  }, [dateRange, contractType, internetService, paymentMethod, tenureMax]);
+  }, [loadOverview]);
 
   const kpis = data?.kpis;
 

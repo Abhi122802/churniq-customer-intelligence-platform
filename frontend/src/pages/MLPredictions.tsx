@@ -11,7 +11,7 @@ import {
   YAxis,
 } from 'recharts';
 import apiService from '../services/api';
-import { PredictionResult } from '../types';
+import { PredictionHistoryItem, PredictionResult } from '../types';
 import { formatINR, getRiskBadgeClasses } from '../utils/formatters';
 
 export const MLPredictions: React.FC = () => {
@@ -39,7 +39,7 @@ export const MLPredictions: React.FC = () => {
   });
 
   const [prediction, setPrediction] = useState<PredictionResult | null>(null);
-  const [history, setHistory] = useState<any[]>([]);
+  const [history, setHistory] = useState<PredictionHistoryItem[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
   const loadHistory = async () => {

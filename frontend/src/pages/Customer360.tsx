@@ -3,13 +3,14 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { BrainCircuit, Search, UserCheck } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import apiService from '../services/api';
+import { Customer360Data } from '../types';
 import { formatINR, getRiskBadgeClasses } from '../utils/formatters';
 
 export const Customer360: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [lookupId, setLookupId] = useState(id || '7590-VHVEG');
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<Customer360Data | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [scoring, setScoring] = useState(false);
@@ -84,8 +85,10 @@ export const Customer360: React.FC = () => {
 
       {loading ? (
         <div className="text-sm text-slate-500 p-8">Loading Customer 360 intelligence...</div>
-      ) : error ? (
-        <div className="bg-red-50 border border-red-200 rounded-xl p-6 text-sm text-red-700 font-medium">{error}</div>
+      ) : error || !profile ? (
+        <div className="bg-red-50 border border-red-200 rounded-xl p-6 text-sm text-red-700 font-medium">
+          {error || 'Customer profile unavailable.'}
+        </div>
       ) : (
         <>
           {/* Summary Banner */}
@@ -189,7 +192,7 @@ export const Customer360: React.FC = () => {
                     <YAxis dataKey="label" type="category" width={165} tick={{ fontSize: 11, fill: '#334155' }} />
                     <Tooltip />
                     <Bar dataKey="shap_value" name="SHAP Contribution">
-                      {(latestPred?.shap_drivers || []).map((d: any, idx: number) => (
+                      {(latestPred?.shap_drivers || []).map((d, idx) => (
                         <Cell key={idx} fill={d.shap_value >= 0 ? '#DC2626' : '#16A34A'} />
                       ))}
                     </Bar>
@@ -226,7 +229,7 @@ export const Customer360: React.FC = () => {
             <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs">
               <h3 className="text-sm font-bold text-slate-900 mb-3">Prediction History</h3>
               <div className="space-y-2 text-xs">
-                {(data?.prediction_history || []).map((ph: any) => (
+                {(data?.prediction_history || []).map((ph) => (
                   <div key={ph.prediction_id} className="flex items-center justify-between p-2.5 rounded-lg bg-slate-50">
                     <div>
                       <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold mr-2 ${getRiskBadgeClasses(ph.risk_category)}`}>
@@ -248,7 +251,7 @@ export const Customer360: React.FC = () => {
                 <p className="text-xs text-slate-500">No retention campaigns assigned to this customer yet.</p>
               ) : (
                 <div className="space-y-2 text-xs">
-                  {data.campaign_assignments.map((ca: any) => (
+                  {(data?.campaign_assignments || []).map((ca) => (
                     <div key={ca.assignment_id} className="p-3 rounded-lg bg-slate-50 border border-slate-200/70">
                       <div className="flex items-center justify-between font-semibold text-slate-800">
                         <span>{ca.campaign_name}</span>

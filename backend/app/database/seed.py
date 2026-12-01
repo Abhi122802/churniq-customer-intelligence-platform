@@ -58,6 +58,144 @@ def _seed_default_users(db: Session) -> None:
         db.commit()
 
 
+def _clear_existing_data(db: Session) -> None:
+    for model in (
+        CampaignOutcome,
+        CampaignCustomer,
+        RetentionCampaign,
+        ChurnPrediction,
+        BillingRecord,
+        CustomerService,
+        Subscription,
+        Customer,
+        ModelVersion,
+    ):
+        db.query(model).delete()
+    db.commit()
+
+
+def _seed_starter_campaigns(
+    db: Session,
+    high_risk_ids: List[str],
+    medium_risk_ids: List[str],
+    monthly_map: Dict[str, float],
+) -> None:
+    camp1_id = str(uuid.uuid4())
+    camp2_id = str(uuid.uuid4())
+    camp3_id = str(uuid.uuid4())
+
+    db.add_all(
+        [
+            RetentionCampaign(
+                campaign_id=camp1_id,
+                name="Annual Contract Upgrade Shield",
+                description="Targets Month-to-month High-Risk Fiber Optic subscribers with 15% 1-year contract lock-in discount.",
+                target_risk_tier="High",
+                offer_type="Contract Renewal Offer (15% Annual Discount)",
+                status="Active",
+                budget_inr=75000.0,
+                created_by="Aarav Sharma",
+            ),
+            RetentionCampaign(
+                campaign_id=camp2_id,
+                name="Tech Support & Security Care Bundle",
+                description="Complimentary 90-day Tech Support + Online Security bundle for unprotected medium/high-risk customers.",
+                target_risk_tier="Medium",
+                offer_type="Free Tech Support & Security Trial (90 Days)",
+                status="Active",
+                budget_inr=45000.0,
+                created_by="Priya Nair",
+            ),
+            RetentionCampaign(
+                campaign_id=camp3_id,
+                name="Auto-Pay Convenience Cashback",
+                description="Incentivizes Electronic Check users to switch to Bank Transfer or Credit Card Auto-Pay.",
+                target_risk_tier="Medium",
+                offer_type="₹10/mo Auto-Pay Billing Credit",
+                status="Active",
+                budget_inr=30000.0,
+                created_by="Priya Nair",
+            ),
+        ]
+    )
+
+    for i, cid in enumerate(high_risk_ids[:15]):
+        status_val = ["Retained", "Retained", "Contacted", "Churned", "Accepted Offer"][i % 5]
+        db.add(
+            CampaignCustomer(
+                assignment_id=str(uuid.uuid4()),
+                campaign_id=camp1_id,
+                customer_id=cid,
+                assigned_action="Contract renewal offer (15% 1-year discount)",
+                response_status=status_val,
+            )
+        )
+        if status_val in ("Retained", "Churned"):
+            retained = status_val == "Retained"
+            m_val = monthly_map.get(cid, 80.0)
+            db.add(
+                CampaignOutcome(
+                    outcome_id=str(uuid.uuid4()),
+                    campaign_id=camp1_id,
+                    customer_id=cid,
+                    retained=retained,
+                    intervention_cost_inr=round(m_val * 0.15 * 6, 2),
+                    estimated_revenue_saved_inr=round(m_val * 12, 2) if retained else 0.0,
+                    notes="Tracked retention call & contract conversion" if retained else "Customer declined renewal",
+                )
+            )
+
+    for i, cid in enumerate(medium_risk_ids[:12]):
+        status_val = ["Retained", "Accepted Offer", "Contacted", "Pending"][i % 4]
+        db.add(
+            CampaignCustomer(
+                assignment_id=str(uuid.uuid4()),
+                campaign_id=camp2_id,
+                customer_id=cid,
+                assigned_action="90-day complimentary Tech Support & Online Security",
+                response_status=status_val,
+            )
+        )
+        if status_val == "Retained":
+            m_val = monthly_map.get(cid, 65.0)
+            db.add(
+                CampaignOutcome(
+                    outcome_id=str(uuid.uuid4()),
+                    campaign_id=camp2_id,
+                    customer_id=cid,
+                    retained=True,
+                    intervention_cost_inr=25.0,
+                    estimated_revenue_saved_inr=round(m_val * 12, 2),
+                    notes="Enrolled in security trial and renewed monthly plan",
+                )
+            )
+
+    for i, cid in enumerate(medium_risk_ids[12:20]):
+        status_val = ["Retained", "Contacted", "Pending", "Retained"][i % 4]
+        db.add(
+            CampaignCustomer(
+                assignment_id=str(uuid.uuid4()),
+                campaign_id=camp3_id,
+                customer_id=cid,
+                assigned_action="Auto-pay enrollment incentive",
+                response_status=status_val,
+            )
+        )
+        if status_val == "Retained":
+            m_val = monthly_map.get(cid, 55.0)
+            db.add(
+                CampaignOutcome(
+                    outcome_id=str(uuid.uuid4()),
+                    campaign_id=camp3_id,
+                    customer_id=cid,
+                    retained=True,
+                    intervention_cost_inr=15.0,
+                    estimated_revenue_saved_inr=round(m_val * 12, 2),
+                    notes="Switched from Electronic check to Credit card automatic",
+                )
+            )
+
+
 def seed_database_if_empty(force: bool = False) -> Dict[str, Any]:
     """Ensure DB schema exists and populate with cleaned IBM Telco records + ML predictions."""
     init_db()
@@ -68,24 +206,15 @@ def seed_database_if_empty(force: bool = False) -> Dict[str, Any]:
         if not force and db.query(Customer).count() > 0:
             return {"status": "already_seeded", "customers": db.query(Customer).count()}
 
-        # Clear existing data if force=True
         if force:
-            db.query(CampaignOutcome).delete()
-            db.query(CampaignCustomer).delete()
-            db.query(RetentionCampaign).delete()
-            db.query(ChurnPrediction).delete()
-            db.query(BillingRecord).delete()
-            db.query(CustomerService).delete()
-            db.query(Subscription).delete()
-            db.query(Customer).delete()
-            db.query(ModelVersion).delete()
-            db.commit()
+            _clear_existing_data(db)
 
         clean_path = Path(settings.CLEAN_DATA_PATH)
-        if not clean_path.exists():
-            df_clean, _ = load_and_clean_telco_data(raw_path=DEFAULT_RAW_PATH, processed_path=clean_path)
-        else:
-            df_clean = pd.read_csv(clean_path)
+        df_clean = (
+            pd.read_csv(clean_path)
+            if clean_path.exists()
+            else load_and_clean_telco_data(raw_path=DEFAULT_RAW_PATH, processed_path=clean_path)[0]
+        )
 
         artifacts_dir = Path(settings.ARTIFACTS_DIR)
         pipe_path = artifacts_dir / "champion_pipeline.joblib"
@@ -248,122 +377,7 @@ def seed_database_if_empty(force: bool = False) -> Dict[str, Any]:
         db.bulk_save_objects(billing_objs)
         db.bulk_save_objects(pred_objs)
 
-        # Seed 3 starter retention campaigns with tracked assignments & outcomes
-        camp1_id = str(uuid.uuid4())
-        camp2_id = str(uuid.uuid4())
-        camp3_id = str(uuid.uuid4())
-
-        db.add_all(
-            [
-                RetentionCampaign(
-                    campaign_id=camp1_id,
-                    name="Annual Contract Upgrade Shield",
-                    description="Targets Month-to-month High-Risk Fiber Optic subscribers with 15% 1-year contract lock-in discount.",
-                    target_risk_tier="High",
-                    offer_type="Contract Renewal Offer (15% Annual Discount)",
-                    status="Active",
-                    budget_inr=75000.0,
-                    created_by="Aarav Sharma",
-                ),
-                RetentionCampaign(
-                    campaign_id=camp2_id,
-                    name="Tech Support & Security Care Bundle",
-                    description="Complimentary 90-day Tech Support + Online Security bundle for unprotected medium/high-risk customers.",
-                    target_risk_tier="Medium",
-                    offer_type="Free Tech Support & Security Trial (90 Days)",
-                    status="Active",
-                    budget_inr=45000.0,
-                    created_by="Priya Nair",
-                ),
-                RetentionCampaign(
-                    campaign_id=camp3_id,
-                    name="Auto-Pay Convenience Cashback",
-                    description="Incentivizes Electronic Check users to switch to Bank Transfer or Credit Card Auto-Pay.",
-                    target_risk_tier="Medium",
-                    offer_type="₹10/mo Auto-Pay Billing Credit",
-                    status="Active",
-                    budget_inr=30000.0,
-                    created_by="Priya Nair",
-                ),
-            ]
-        )
-
-        # Assign top sample customers from each tier
-        for i, cid in enumerate(high_risk_ids[:15]):
-            status_val = ["Retained", "Retained", "Contacted", "Churned", "Accepted Offer"][i % 5]
-            db.add(
-                CampaignCustomer(
-                    assignment_id=str(uuid.uuid4()),
-                    campaign_id=camp1_id,
-                    customer_id=cid,
-                    assigned_action="Contract renewal offer (15% 1-year discount)",
-                    response_status=status_val,
-                )
-            )
-            if status_val in ("Retained", "Churned"):
-                retained = status_val == "Retained"
-                m_val = monthly_map.get(cid, 80.0)
-                db.add(
-                    CampaignOutcome(
-                        outcome_id=str(uuid.uuid4()),
-                        campaign_id=camp1_id,
-                        customer_id=cid,
-                        retained=retained,
-                        intervention_cost_inr=round(m_val * 0.15 * 6, 2),
-                        estimated_revenue_saved_inr=round(m_val * 12, 2) if retained else 0.0,
-                        notes="Tracked retention call & contract conversion" if retained else "Customer declined renewal",
-                    )
-                )
-
-        for i, cid in enumerate(medium_risk_ids[:12]):
-            status_val = ["Retained", "Accepted Offer", "Contacted", "Pending"][i % 4]
-            db.add(
-                CampaignCustomer(
-                    assignment_id=str(uuid.uuid4()),
-                    campaign_id=camp2_id,
-                    customer_id=cid,
-                    assigned_action="90-day complimentary Tech Support & Online Security",
-                    response_status=status_val,
-                )
-            )
-            if status_val == "Retained":
-                m_val = monthly_map.get(cid, 65.0)
-                db.add(
-                    CampaignOutcome(
-                        outcome_id=str(uuid.uuid4()),
-                        campaign_id=camp2_id,
-                        customer_id=cid,
-                        retained=True,
-                        intervention_cost_inr=25.0,
-                        estimated_revenue_saved_inr=round(m_val * 12, 2),
-                        notes="Enrolled in security trial and renewed monthly plan",
-                    )
-                )
-
-        for i, cid in enumerate(medium_risk_ids[12:20]):
-            status_val = ["Retained", "Contacted", "Pending", "Retained"][i % 4]
-            db.add(
-                CampaignCustomer(
-                    assignment_id=str(uuid.uuid4()),
-                    campaign_id=camp3_id,
-                    customer_id=cid,
-                    assigned_action="Auto-pay enrollment incentive",
-                    response_status=status_val,
-                )
-            )
-            if status_val == "Retained":
-                m_val = monthly_map.get(cid, 55.0)
-                db.add(
-                    CampaignOutcome(
-                        outcome_id=str(uuid.uuid4()),
-                        campaign_id=camp3_id,
-                        customer_id=cid,
-                        retained=True,
-                        intervention_cost_inr=15.0,
-                        estimated_revenue_saved_inr=round(m_val * 12, 2),
-                        notes="Switched from Electronic check to Credit card automatic",
-                    )
-                )
+        _seed_starter_campaigns(db, high_risk_ids, medium_risk_ids, monthly_map)
 
         db.commit()
         return {

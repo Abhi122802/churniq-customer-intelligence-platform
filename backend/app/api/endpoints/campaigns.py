@@ -2,11 +2,8 @@
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
-
 from app.core.database import get_db
-from app.core.security import get_current_user_optional, require_roles
+from app.core.security import require_roles
 from app.models.domain import (
     CampaignCustomer,
     CampaignOutcome,
@@ -22,6 +19,8 @@ from app.schemas.domain_schemas import (
     CampaignUpdate,
 )
 from app.services import analytics_service
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
 
 router = APIRouter()
 

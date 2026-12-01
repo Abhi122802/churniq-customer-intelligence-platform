@@ -15,10 +15,18 @@ import {
   YAxis,
 } from 'recharts';
 import apiService from '../services/api';
+import {
+  CategoricalDriftDetail,
+  ModelComparisonEntry,
+  ModelMetricsData,
+  MonitoringData,
+  NumericalDriftDetail,
+  ThresholdAnalysisData,
+} from '../types';
 
 export const ModelPerformance: React.FC = () => {
   const [tab, setTab] = useState<'benchmark' | 'calibration' | 'monitoring'>('benchmark');
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<ModelMetricsData | null>(null);
   const [selectedModel, setSelectedModel] = useState<string>('');
   const [loading, setLoading] = useState(true);
 
@@ -29,11 +37,11 @@ export const ModelPerformance: React.FC = () => {
     retention_lift: 0.35,
     selected_threshold: 0.5,
   });
-  const [thresholdResult, setThresholdResult] = useState<any>(null);
+  const [thresholdResult, setThresholdResult] = useState<ThresholdAnalysisData | null>(null);
 
   // Advanced Monitoring interactive scenario state
   const [monitorScenario, setMonitorScenario] = useState('current_db');
-  const [monitoringData, setMonitoringData] = useState<any>(null);
+  const [monitoringData, setMonitoringData] = useState<MonitoringData | null>(null);
   const [selectedDriftFeature, setSelectedDriftFeature] = useState('MonthlyCharges');
 
   useEffect(() => {
@@ -58,7 +66,7 @@ export const ModelPerformance: React.FC = () => {
     return <div className="text-sm text-slate-500 p-8">Loading model evaluation, calibration & drift monitoring...</div>;
   }
 
-  const models: any[] = data?.model_comparisons || [];
+  const models: ModelComparisonEntry[] = data?.model_comparisons || [];
   const activeModel = models.find((m) => m.model_name === selectedModel) || models[0];
   const cm = activeModel?.test?.confusion_matrix || { tn: 0, fp: 0, fn: 0, tp: 0 };
 
@@ -66,7 +74,7 @@ export const ModelPerformance: React.FC = () => {
   const calCurves = thresholdResult?.calibration_comparison?.curves || data?.calibration_comparison?.curves || {};
   const sweepData = thresholdResult?.threshold_sweep?.sweep || data?.threshold_sweep?.sweep || [];
   const liveCM = thresholdResult?.selected_metrics?.confusion_matrix || cm;
-  const liveSelMetrics = thresholdResult?.selected_metrics || {};
+  const liveSelMetrics = thresholdResult?.selected_metrics;
 
   // Merge calibration curve bins into unified array for multi-line Reliability Diagram
   const rawPts = calCurves['Uncalibrated'] || [];
@@ -81,9 +89,9 @@ export const ModelPerformance: React.FC = () => {
     perfect: rawPts[idx]?.mean_predicted_prob ?? plattPts[idx]?.mean_predicted_prob ?? 0,
   }));
 
-  const numDriftDetails: any[] = monitoringData?.numerical_drift?.feature_details || [];
-  const catDriftDetails: any[] = monitoringData?.categorical_drift || [];
-  const predDrift = monitoringData?.prediction_drift || {};
+  const numDriftDetails: NumericalDriftDetail[] = monitoringData?.numerical_drift?.feature_details || [];
+  const catDriftDetails: CategoricalDriftDetail[] = monitoringData?.categorical_drift || [];
+  const predDrift = monitoringData?.prediction_drift;
   const activeDriftObj = numDriftDetails.find((f) => f.feature === selectedDriftFeature) || numDriftDetails[0];
 
   return (
@@ -257,7 +265,7 @@ export const ModelPerformance: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {calSummary.map((c: any) => (
+                  {calSummary.map((c) => (
                     <tr key={c.method} className="hover:bg-slate-50">
                       <td className="py-2.5 px-2 font-semibold text-slate-900">
                         {c.method}
@@ -377,15 +385,15 @@ export const ModelPerformance: React.FC = () => {
             <div className="grid grid-cols-2 sm:grid-cols-6 gap-3 text-xs">
               <div className="p-3 rounded-lg bg-slate-50 border border-slate-200/70">
                 <div className="text-slate-500">Precision</div>
-                <div className="text-lg font-bold text-slate-900">{((liveSelMetrics.precision ?? 0) * 100).toFixed(1)}%</div>
+                <div className="text-lg font-bold text-slate-900">{((liveSelMetrics?.precision ?? 0) * 100).toFixed(1)}%</div>
               </div>
               <div className="p-3 rounded-lg bg-slate-50 border border-slate-200/70">
                 <div className="text-slate-500">Recall</div>
-                <div className="text-lg font-bold text-slate-900">{((liveSelMetrics.recall ?? 0) * 100).toFixed(1)}%</div>
+                <div className="text-lg font-bold text-slate-900">{((liveSelMetrics?.recall ?? 0) * 100).toFixed(1)}%</div>
               </div>
               <div className="p-3 rounded-lg bg-slate-50 border border-slate-200/70">
                 <div className="text-slate-500">F1-Score</div>
-                <div className="text-lg font-bold text-blue-700">{((liveSelMetrics.f1_score ?? 0) * 100).toFixed(1)}%</div>
+                <div className="text-lg font-bold text-blue-700">{((liveSelMetrics?.f1_score ?? 0) * 100).toFixed(1)}%</div>
               </div>
               <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200">
                 <div className="text-emerald-700">TP / TN</div>
@@ -571,13 +579,13 @@ export const ModelPerformance: React.FC = () => {
               <div className="flex items-center justify-between mb-2">
                 <h2 className="text-sm font-bold text-slate-900">Prediction Score & Risk Tier Shift</h2>
                 <span className="text-xs font-mono text-slate-600">
-                  Score PSI: <strong>{predDrift.psi ?? 0}</strong> (Mean: {predDrift.baseline_mean_prob} →{' '}
-                  {predDrift.current_mean_prob})
+                  Score PSI: <strong>{predDrift?.psi ?? 0}</strong> (Mean: {predDrift?.baseline_mean_prob ?? 0} →{' '}
+                  {predDrift?.current_mean_prob ?? 0})
                 </span>
               </div>
               <div className="h-56">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={predDrift.risk_tier_shift || []}>
+                  <BarChart data={predDrift?.risk_tier_shift || []}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
                     <XAxis dataKey="tier" tick={{ fontSize: 12, fill: '#475569' }} />
                     <YAxis unit="%" tick={{ fontSize: 11, fill: '#64748B' }} />
@@ -609,7 +617,7 @@ export const ModelPerformance: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {(monitoringData?.slice_health || []).map((s: any, idx: number) => (
+                  {(monitoringData?.slice_health || []).map((s, idx) => (
                     <tr key={idx} className="hover:bg-slate-50">
                       <td className="py-2 px-3 text-slate-500">{s.dimension}</td>
                       <td className="py-2 px-3 font-semibold text-slate-900">{s.slice}</td>

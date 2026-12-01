@@ -1,12 +1,11 @@
 """Executive dashboard overview and deep churn/segment/CLV/ROI analytics endpoints."""
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query
-from sqlalchemy.orm import Session
-
 from app.core.database import get_db
 from app.schemas.domain_schemas import NBAEvaluateRequest, ROISimulationRequest
 from app.services import analytics_service
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy.orm import Session
 
 router = APIRouter()
 

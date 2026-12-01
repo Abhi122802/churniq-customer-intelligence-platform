@@ -5,14 +5,13 @@ from datetime import datetime, timedelta, timezone
 from typing import Iterable, Optional
 
 import jwt
+from app.core.config import settings
+from app.core.database import get_db
+from app.models.domain import User
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from passlib.context import CryptContext
 from sqlalchemy.orm import Session
-
-from app.core.config import settings
-from app.core.database import get_db
-from app.models.domain import User
 
 ALGORITHM = "HS256"
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")

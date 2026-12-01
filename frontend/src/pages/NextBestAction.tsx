@@ -4,7 +4,7 @@ import { ExternalLink, Megaphone, Search, Sparkles, X } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import apiService from '../services/api';
 import { useAuth } from '../hooks/useAuth';
-import { CampaignItem } from '../types';
+import { CampaignItem, NBAPortfolioResponse, NextBestActionItem } from '../types';
 import { formatCompactINR, formatINR, formatNumber, getRiskBadgeClasses } from '../utils/formatters';
 
 const PRIORITY_BADGES: Record<string, string> = {
@@ -18,7 +18,7 @@ const PRIORITY_BADGES: Record<string, string> = {
 
 export const NextBestAction: React.FC = () => {
   const { user, setLoginModalOpen } = useAuth();
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<NBAPortfolioResponse | null>(null);
   const [loading, setLoading] = useState(true);
 
   const [actionCode, setActionCode] = useState('All');
@@ -41,11 +41,11 @@ export const NextBestAction: React.FC = () => {
     online_security: 'No',
     cost_multiplier: 1.0,
   });
-  const [simOutput, setSimOutput] = useState<any>(null);
+  const [simOutput, setSimOutput] = useState<NextBestActionItem | null>(null);
 
   // Campaign Assignment Modal
   const [campaigns, setCampaigns] = useState<CampaignItem[]>([]);
-  const [assignTarget, setAssignTarget] = useState<any>(null);
+  const [assignTarget, setAssignTarget] = useState<NextBestActionItem | null>(null);
   const [selectedCampaignId, setSelectedCampaignId] = useState('');
   const [assignMsg, setAssignMsg] = useState('');
 
@@ -160,8 +160,8 @@ export const NextBestAction: React.FC = () => {
     }
   };
 
-  const kpis = data?.kpis || {};
-  const playbooks: any[] = data?.playbook_summary || [];
+  const kpis = data?.kpis;
+  const playbooks = data?.playbook_summary || [];
 
   return (
     <div className="space-y-6">
@@ -176,27 +176,27 @@ export const NextBestAction: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
           <div className="text-xs text-slate-500">Evaluated Portfolio</div>
-          <div className="text-2xl font-bold text-slate-900 mt-1">{formatNumber(kpis.total_evaluated)}</div>
-          <div className="text-[11px] text-slate-500">{formatNumber(kpis.p1_critical_count)} P1 Critical actions</div>
+          <div className="text-2xl font-bold text-slate-900 mt-1">{formatNumber(kpis?.total_evaluated)}</div>
+          <div className="text-[11px] text-slate-500">{formatNumber(kpis?.p1_critical_count)} P1 Critical actions</div>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
           <div className="text-xs text-slate-500">Projected Gross Saved</div>
-          <div className="text-2xl font-bold text-blue-700 mt-1">{formatCompactINR(kpis.total_expected_gross_saved_inr)}</div>
+          <div className="text-2xl font-bold text-blue-700 mt-1">{formatCompactINR(kpis?.total_expected_gross_saved_inr)}</div>
           <div className="text-[11px] text-slate-500">12M retention impact</div>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
           <div className="text-xs text-slate-500">Required Campaign Cost</div>
-          <div className="text-2xl font-bold text-amber-700 mt-1">{formatCompactINR(kpis.total_campaign_cost_inr)}</div>
+          <div className="text-2xl font-bold text-amber-700 mt-1">{formatCompactINR(kpis?.total_campaign_cost_inr)}</div>
           <div className="text-[11px] text-slate-500">Outreach + offer cost</div>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
           <div className="text-xs text-slate-500">Expected Net Value</div>
-          <div className="text-2xl font-bold text-emerald-700 mt-1">{formatCompactINR(kpis.total_expected_net_value_inr)}</div>
+          <div className="text-2xl font-bold text-emerald-700 mt-1">{formatCompactINR(kpis?.total_expected_net_value_inr)}</div>
           <div className="text-[11px] text-slate-500">Post-cost retention surplus</div>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs">
           <div className="text-xs text-slate-500">Portfolio NBA ROI</div>
-          <div className="text-2xl font-bold text-teal-700 mt-1">{kpis.portfolio_roi_pct ?? 0}%</div>
+          <div className="text-2xl font-bold text-teal-700 mt-1">{kpis?.portfolio_roi_pct ?? 0}%</div>
           <div className="text-[11px] text-slate-500">Cost-gated recommendations</div>
         </div>
       </div>
@@ -452,7 +452,7 @@ export const NextBestAction: React.FC = () => {
                   </td>
                 </tr>
               ) : (
-                (data?.items || []).map((item: any) => (
+                (data?.items || []).map((item) => (
                   <tr key={item.customer_id} className="hover:bg-slate-50/80">
                     <td className="py-3 px-3">
                       <Link to={`/customers/${encodeURIComponent(item.customer_id)}`} className="font-bold text-blue-700 hover:underline">

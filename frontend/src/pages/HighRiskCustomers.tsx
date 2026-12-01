@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Download, ExternalLink, Megaphone, Search, X } from 'lucide-react';
 import apiService from '../services/api';
@@ -23,7 +23,7 @@ export const HighRiskCustomers: React.FC = () => {
   const [assignedAction, setAssignedAction] = useState('');
   const [assignMessage, setAssignMessage] = useState('');
 
-  const loadCustomers = async () => {
+  const loadCustomers = useCallback(async () => {
     setLoading(true);
     try {
       const res = await apiService.getCustomers({
@@ -39,11 +39,11 @@ export const HighRiskCustomers: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [search, riskFilter, sortBy, sortOrder, page]);
 
   useEffect(() => {
     loadCustomers();
-  }, [search, riskFilter, sortBy, sortOrder, page]);
+  }, [loadCustomers]);
 
   useEffect(() => {
     apiService.getCampaigns().then((list) => {
