@@ -344,7 +344,7 @@ def evaluate_by_slice(
             {
                 "slice_column": slice_col,
                 "slice_value": str(slice_val),
-                "sample_count": int(len(y_s)),
+                "sample_count": len(y_s),
                 "actual_churn_rate": round(float(y_s.mean()), 4),
                 "predicted_avg_prob": round(float(p_s.mean()), 4),
                 "f1_score": round(float(f1_score(y_s, pred_s, zero_division=0)), 4),
